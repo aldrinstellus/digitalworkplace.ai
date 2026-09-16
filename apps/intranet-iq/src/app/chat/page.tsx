@@ -93,9 +93,7 @@ import { ConfidenceBadge } from "@/components/chat/ConfidenceBadge";
 import { MessageContentWithCitations, SourcesFooter } from "@/components/chat/CitationLink";
 
 const llmOptions = [
-  { id: "gpt-4", name: "GPT-4", provider: "OpenAI" },
-  { id: "claude-3", name: "Claude 3", provider: "Anthropic" },
-  { id: "custom", name: "Custom Model", provider: "Internal" },
+  { id: "claude-3", name: "AI Gateway", provider: "OpenAI" },
 ];
 
 const responseStyles = [
@@ -194,7 +192,7 @@ export default function ChatPage() {
 
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
-  const [selectedLLM, setSelectedLLM] = useState(llmOptions[1]);
+  const [selectedLLM, setSelectedLLM] = useState(llmOptions[0]);
   const [responseStyle, setResponseStyle] = useState(responseStyles[1]);
   const [showSettings, setShowSettings] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -396,10 +394,10 @@ export default function ChatPage() {
       }
     } catch (error) {
       console.error("Chat API error:", error);
-      // Fallback to demo response on error
+      // Show the failure without inventing an answer or source confidence.
       await addMessage(
         "assistant",
-        "I apologize, but I encountered an error processing your request. Please try again.",
+        error instanceof Error ? error.message : "The AI service is temporarily unavailable. Please try again later.",
         {
           sources: [],
           confidence: 0,
@@ -490,7 +488,7 @@ export default function ChatPage() {
       console.error("Regenerate API error:", error);
       await addMessage(
         "assistant",
-        "I apologize, but I couldn't regenerate the response. Please try again.",
+        error instanceof Error ? error.message : "The AI service is temporarily unavailable. Please try again later.",
         {
           sources: [],
           confidence: 0,
@@ -1316,4 +1314,3 @@ export default function ChatPage() {
     </div>
   );
 }
-

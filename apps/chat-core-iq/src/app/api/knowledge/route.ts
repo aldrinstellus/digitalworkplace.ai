@@ -1,3 +1,5 @@
+import {searchDocumentEntries} from '@/lib/server/document-store';
+import { scoreFAQMatch, scoreMatch } from '@/lib/knowledge-ranking';
 import { NextRequest, NextResponse } from 'next/server';
 import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
@@ -12,6 +14,7 @@ interface Page {
 }
 
 interface DemoFAQ {
+  verifiedAnswer?: Record<string, string>;
   id: string;
   title: string;
   keywords: string[];
@@ -64,88 +67,6 @@ try {
   // Tyler FAQs not available
 }
 
-// Score FAQ match based on keywords
-function scoreFAQMatch(faq: DemoFAQ, query: string): number {
-  const lowerQuery = query.toLowerCase();
-  const words = lowerQuery.split(/\s+/).filter(w => w.length > 2);
-
-  let score = 0;
-
-  // Check keyword matches (highest priority)
-  for (const keyword of faq.keywords) {
-    const lowerKeyword = keyword.toLowerCase();
-    // Exact keyword match
-    if (lowerQuery.includes(lowerKeyword)) {
-      score += 50;
-    }
-    // Word-by-word keyword match
-    for (const word of words) {
-      if (lowerKeyword.includes(word) || word.includes(lowerKeyword)) {
-        score += 25;
-      }
-    }
-  }
-
-  // Title match
-  const lowerTitle = faq.title.toLowerCase();
-  if (lowerTitle.includes(lowerQuery)) {
-    score += 40;
-  }
-  for (const word of words) {
-    if (lowerTitle.includes(word)) {
-      score += 15;
-    }
-  }
-
-  // Content match
-  const lowerContent = faq.content.toLowerCase();
-  for (const word of words) {
-    if (lowerContent.includes(word)) {
-      score += 5;
-    }
-  }
-
-  // Apply priority multiplier
-  if (score > 0) {
-    score += faq.priority;
-  }
-
-  return score;
-}
-
-// Simple text search scoring for regular pages
-function scoreMatch(page: Page, query: string): number {
-  const lowerQuery = query.toLowerCase();
-  const words = lowerQuery.split(/\s+/).filter(w => w.length > 2);
-
-  let score = 0;
-
-  // Title match (highest weight)
-  const lowerTitle = page.title.toLowerCase();
-  if (lowerTitle.includes(lowerQuery)) {
-    score += 100;
-  }
-  for (const word of words) {
-    if (lowerTitle.includes(word)) {
-      score += 20;
-    }
-  }
-
-  // Content match
-  const lowerContent = page.content.toLowerCase();
-  for (const word of words) {
-    const matches = (lowerContent.match(new RegExp(word, 'gi')) || []).length;
-    score += Math.min(matches, 10) * 2; // Cap at 10 matches per word
-  }
-
-  // Exact phrase match in content
-  if (lowerContent.includes(lowerQuery)) {
-    score += 30;
-  }
-
-  return score;
-}
-
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
   const query = searchParams.get('q') || '';
@@ -169,7 +90,7 @@ export async function GET(request: NextRequest) {
     .sort((a, b) => b.score - a.score);
 
   // Filter pages by section if provided
-  let pages = kb.pages;
+  let pages = [...kb.pages, ...await searchDocumentEntries(query)];
   if (section) {
     pages = pages.filter(p => p.section.toLowerCase() === section.toLowerCase());
   }
@@ -243,17 +164,30 @@ export async function POST(request: NextRequest) {
     .filter(item => item.score > 50)
     .sort((a, b) => b.score - a.score);
 
+  // An explicitly verified FAQ is authoritative for its exact keyword match.
+  // Return its cited answer without adding unrelated pages to the model context.
+  const verified = faqResults.find(({ faq, score }) => faq.verifiedAnswer && score >= 80);
+  if (verified) {
+    const { faq, score } = verified;
+    return NextResponse.json({ query, count: 1, results: [{
+      id: faq.id, title: faq.title, section: faq.section, url: faq.url,
+      content: includeContent ? faq.content : undefined, summary: faq.summary,
+      score, isCurated: true, verifiedAnswer: faq.verifiedAnswer,
+    }] });
+  }
+
   // Filter pages based on domain (multi-URL support for doralpd.com)
-  let filteredPages = kb.pages;
+  const searchablePages = [...kb.pages, ...await searchDocumentEntries(query)];
+  let filteredPages = searchablePages;
   if (domain && domain.includes('doralpd')) {
-    filteredPages = kb.pages.filter(p =>
+    filteredPages = searchablePages.filter(p =>
       p.url.toLowerCase().includes('police') ||
       p.section.toLowerCase().includes('police') ||
       p.title.toLowerCase().includes('police') ||
       p.content.toLowerCase().includes('police department')
     );
     if (filteredPages.length === 0) {
-      filteredPages = kb.pages;
+      filteredPages = searchablePages;
     }
   }
 

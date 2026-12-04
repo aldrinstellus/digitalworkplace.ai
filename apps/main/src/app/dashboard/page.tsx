@@ -4,8 +4,8 @@ import { useEffect, useState, useRef } from "react";
 import { useUser, useClerk } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
-import { getUserByEmail, syncUserWithClerk, UserData } from "@/lib/userRole";
+import { motion, useMotionValue, useSpring, useTransform, useReducedMotion } from "framer-motion";
+import { syncUserWithClerk, UserData } from "@/lib/userRole";
 
 // Product URLs - local vs production
 const getProductUrl = (localUrl: string, prodUrl: string) => {
@@ -38,7 +38,7 @@ const products = [
     title: "AI Intranet",
     description: "Smart internal knowledge network",
     localHref: "http://localhost:3001/diq/dashboard",
-    prodHref: "https://intranet-iq.vercel.app/diq/dashboard",
+    prodHref: "https://diq.digitalworkplace.ai/diq/dashboard",
     disabled: false,
     guideUrl: null,
     colors: {
@@ -101,6 +101,7 @@ export default function DashboardPage() {
   const router = useRouter();
   const [userData, setUserData] = useState<UserData | null>(null);
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [avatarError, setAvatarError] = useState(false);
 
   useEffect(() => {
@@ -115,15 +116,12 @@ export default function DashboardPage() {
       if (!user?.primaryEmailAddress?.emailAddress) return;
 
       // Sync returns the user data, no need for second call
-      const data = await syncUserWithClerk(
-        user.primaryEmailAddress.emailAddress,
-        user.id,
-        user.fullName || undefined,
-        user.imageUrl || undefined
-      );
-
-      if (data) {
+      try {
+        const data = await syncUserWithClerk();
         setUserData(data);
+        setSyncError(null);
+      } catch (error) {
+        setSyncError(error instanceof Error ? error.message : 'Unable to sync your workplace account');
       }
     };
 
@@ -158,6 +156,7 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-[#0f0f1a]">
+      {syncError && <p role="alert" className="bg-red-950 text-red-100 px-4 py-3">{syncError}</p>}
       {/* Header */}
       <header className="border-b border-white/10 bg-[#0f0f1a]/90 backdrop-blur-xl sticky top-0 z-50">
         <div className="w-full px-3 sm:px-4 md:px-6 lg:px-8">
@@ -312,7 +311,7 @@ export default function DashboardPage() {
   );
 }
 
-// Spectacular Animated Illustrations for each product - All animations loop continuously
+// Product illustrations animate during interaction and remain still at rest.
 const ProductIllustrations = {
   // AI Support - Headset with sound waves and chat bubbles
   support: ({ isHovered }: { isHovered: boolean }) => (
@@ -338,11 +337,11 @@ const ProductIllustrations = {
           scale: isHovered ? [1, 1.1, 1] : [1, 1.05, 1],
           opacity: isHovered ? [0.4, 0.6, 0.4] : [0.2, 0.35, 0.2]
         }}
-        transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
+        transition={{ duration: isHovered ? (3) : 0, repeat: isHovered ? Infinity : 0, ease: "easeInOut" }}
       />
       <motion.circle cx="60" cy="200" r="50" fill="url(#support-grad-2)"
         animate={{ scale: isHovered ? [1, 1.15, 1] : [1, 1.08, 1] }}
-        transition={{ duration: 2.5, repeat: Infinity, delay: 0.5, ease: "easeInOut" }}
+        transition={{ duration: isHovered ? (2.5) : 0, repeat: isHovered ? Infinity : 0, delay: isHovered ? (0.5) : 0, ease: "easeInOut" }}
       />
 
       {/* Headset - subtle pulse */}
@@ -354,21 +353,21 @@ const ProductIllustrations = {
             pathLength: isHovered ? 1 : 0.85,
             opacity: isHovered ? 1 : [0.5, 0.7, 0.5]
           }}
-          transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+          transition={{ duration: isHovered ? (2) : 0, repeat: isHovered ? Infinity : 0, ease: "easeInOut" }}
         />
         <motion.ellipse cx="205" cy="85" rx="12" ry="18" fill="#10b981"
           animate={{
             scale: isHovered ? [1, 1.1, 1] : [1, 1.05, 1],
             fillOpacity: isHovered ? [0.6, 0.8, 0.6] : [0.3, 0.45, 0.3]
           }}
-          transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
+          transition={{ duration: isHovered ? (1.5) : 0, repeat: isHovered ? Infinity : 0, ease: "easeInOut" }}
         />
         <motion.ellipse cx="255" cy="85" rx="12" ry="18" fill="#06b6d4"
           animate={{
             scale: isHovered ? [1, 1.1, 1] : [1, 1.05, 1],
             fillOpacity: isHovered ? [0.6, 0.8, 0.6] : [0.3, 0.45, 0.3]
           }}
-          transition={{ duration: 1.5, repeat: Infinity, delay: 0.2, ease: "easeInOut" }}
+          transition={{ duration: isHovered ? (1.5) : 0, repeat: isHovered ? Infinity : 0, delay: isHovered ? (0.2) : 0, ease: "easeInOut" }}
         />
       </g>
 
@@ -382,34 +381,34 @@ const ProductIllustrations = {
             pathLength: isHovered ? [0, 1, 0] : [0, 0.6, 0],
             opacity: isHovered ? [0, 0.8, 0] : [0, 0.4, 0]
           }}
-          transition={{ duration: 2, repeat: Infinity, delay: i * 0.4, ease: "easeInOut" }}
+          transition={{ duration: isHovered ? (2) : 0, repeat: isHovered ? Infinity : 0, delay: isHovered ? (i * 0.4) : 0, ease: "easeInOut" }}
         />
       ))}
 
       {/* Chat bubbles - always floating */}
       <motion.g
         animate={{ y: isHovered ? [0, -8, 0] : [0, -4, 0] }}
-        transition={{ duration: 2.5, repeat: Infinity, ease: "easeInOut" }}
+        transition={{ duration: isHovered ? (2.5) : 0, repeat: isHovered ? Infinity : 0, ease: "easeInOut" }}
       >
         <motion.rect x="40" y="60" width="60" height="40" rx="8" fill="#10b981"
           animate={{ fillOpacity: isHovered ? [0.4, 0.6, 0.4] : [0.15, 0.25, 0.15] }}
-          transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+          transition={{ duration: isHovered ? (2) : 0, repeat: isHovered ? Infinity : 0, ease: "easeInOut" }}
         />
         <motion.circle cx="55" cy="80" r="4" fill="#fff"
           animate={{ opacity: [0.6, 1, 0.6] }}
-          transition={{ duration: 1, repeat: Infinity, delay: 0 }}
+          transition={{ duration: isHovered ? (1) : 0, repeat: isHovered ? Infinity : 0, delay: isHovered ? (0 ) : 0}}
         />
         <motion.circle cx="70" cy="80" r="4" fill="#fff"
           animate={{ opacity: [0.4, 0.8, 0.4] }}
-          transition={{ duration: 1, repeat: Infinity, delay: 0.2 }}
+          transition={{ duration: isHovered ? (1) : 0, repeat: isHovered ? Infinity : 0, delay: isHovered ? (0.2 ) : 0}}
         />
         <motion.circle cx="85" cy="80" r="4" fill="#fff"
           animate={{ opacity: [0.2, 0.6, 0.2] }}
-          transition={{ duration: 1, repeat: Infinity, delay: 0.4 }}
+          transition={{ duration: isHovered ? (1) : 0, repeat: isHovered ? Infinity : 0, delay: isHovered ? (0.4 ) : 0}}
         />
         <motion.polygon points="50,100 60,100 55,115" fill="#10b981"
           animate={{ fillOpacity: isHovered ? [0.4, 0.6, 0.4] : [0.15, 0.25, 0.15] }}
-          transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+          transition={{ duration: isHovered ? (2) : 0, repeat: isHovered ? Infinity : 0, ease: "easeInOut" }}
         />
       </motion.g>
 
@@ -425,7 +424,7 @@ const ProductIllustrations = {
             y: isHovered ? [0, -15, 0] : [0, -8, 0],
             opacity: isHovered ? [0.3, 1, 0.3] : [0.15, 0.4, 0.15],
           }}
-          transition={{ duration: 2 + i * 0.2, repeat: Infinity, delay: i * 0.15, ease: "easeInOut" }}
+          transition={{ duration: isHovered ? (2 + i * 0.2) : 0, repeat: isHovered ? Infinity : 0, delay: isHovered ? (i * 0.15) : 0, ease: "easeInOut" }}
         />
       ))}
     </svg>
@@ -452,18 +451,18 @@ const ProductIllustrations = {
       {/* Background orb - always pulsing */}
       <motion.circle cx="220" cy="80" r="90" fill="url(#intranet-grad-2)"
         animate={{ scale: isHovered ? [1, 1.15, 1] : [1, 1.08, 1] }}
-        transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+        transition={{ duration: isHovered ? (4) : 0, repeat: isHovered ? Infinity : 0, ease: "easeInOut" }}
       />
 
       {/* Globe - always rotating */}
       <g filter={isHovered ? "url(#intranet-glow)" : undefined}>
         <motion.circle cx="220" cy="80" r="50" fill="none" stroke="#3b82f6" strokeWidth="2"
           animate={{ strokeOpacity: isHovered ? [0.6, 0.9, 0.6] : [0.25, 0.4, 0.25] }}
-          transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
+          transition={{ duration: isHovered ? (3) : 0, repeat: isHovered ? Infinity : 0, ease: "easeInOut" }}
         />
         <motion.ellipse cx="220" cy="80" rx="50" ry="20" fill="none" stroke="#3b82f6" strokeWidth="1.5"
           animate={{ strokeOpacity: isHovered ? [0.4, 0.7, 0.4] : [0.15, 0.3, 0.15] }}
-          transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
+          transition={{ duration: isHovered ? (3) : 0, repeat: isHovered ? Infinity : 0, ease: "easeInOut" }}
         />
         <motion.ellipse cx="220" cy="80" rx="20" ry="50" fill="none" stroke="#3b82f6" strokeWidth="1.5"
           animate={{
@@ -471,14 +470,14 @@ const ProductIllustrations = {
             rotate: [0, 360]
           }}
           transition={{
-            strokeOpacity: { duration: 3, repeat: Infinity, ease: "easeInOut" },
-            rotate: { duration: isHovered ? 6 : 12, repeat: Infinity, ease: "linear" }
+            strokeOpacity: { duration: isHovered ? (3) : 0, repeat: isHovered ? Infinity : 0, ease: "easeInOut" },
+            rotate: { duration: isHovered ? (isHovered ? 6 : 12) : 0, repeat: isHovered ? Infinity : 0, ease: "linear" }
           }}
           style={{ originX: "220px", originY: "80px" }}
         />
         <motion.line x1="170" y1="80" x2="270" y2="80" stroke="#3b82f6" strokeWidth="1"
           animate={{ strokeOpacity: isHovered ? [0.3, 0.5, 0.3] : [0.1, 0.2, 0.1] }}
-          transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+          transition={{ duration: isHovered ? (2) : 0, repeat: isHovered ? Infinity : 0, ease: "easeInOut" }}
         />
       </g>
 
@@ -491,21 +490,21 @@ const ProductIllustrations = {
             animate={{
               strokeOpacity: isHovered ? [0.2, 0.7, 0.2] : [0.08, 0.2, 0.08],
             }}
-            transition={{ duration: 2, repeat: Infinity, delay: i * 0.3, ease: "easeInOut" }}
+            transition={{ duration: isHovered ? (2) : 0, repeat: isHovered ? Infinity : 0, delay: isHovered ? (i * 0.3) : 0, ease: "easeInOut" }}
           />
           <motion.circle cx={x} cy={y} r={isHovered ? 8 : 5} fill="#3b82f6"
             animate={{
               scale: isHovered ? [1, 1.3, 1] : [1, 1.15, 1],
               fillOpacity: isHovered ? [0.5, 1, 0.5] : [0.2, 0.4, 0.2]
             }}
-            transition={{ duration: 1.5, repeat: Infinity, delay: i * 0.2, ease: "easeInOut" }}
+            transition={{ duration: isHovered ? (1.5) : 0, repeat: isHovered ? Infinity : 0, delay: isHovered ? (i * 0.2) : 0, ease: "easeInOut" }}
           />
           <motion.circle cx={x} cy={y} r={isHovered ? 12 : 8} fill="none" stroke="#3b82f6" strokeWidth="1"
             animate={{
               scale: [1, 1.5, 1],
               opacity: isHovered ? [0.5, 0, 0.5] : [0.2, 0, 0.2]
             }}
-            transition={{ duration: 2, repeat: Infinity, delay: i * 0.2, ease: "easeInOut" }}
+            transition={{ duration: isHovered ? (2) : 0, repeat: isHovered ? Infinity : 0, delay: isHovered ? (i * 0.2) : 0, ease: "easeInOut" }}
           />
         </g>
       ))}
@@ -522,7 +521,7 @@ const ProductIllustrations = {
             cy: [50 + i * 30, 80, 50 + i * 30],
             opacity: isHovered ? [0.8, 1, 0.8] : [0.3, 0.5, 0.3]
           }}
-          transition={{ duration: isHovered ? 3 : 5, repeat: Infinity, delay: i * 0.5, ease: "easeInOut" }}
+          transition={{ duration: isHovered ? (isHovered ? 3 : 5) : 0, repeat: isHovered ? Infinity : 0, delay: isHovered ? (i * 0.5) : 0, ease: "easeInOut" }}
         />
       ))}
     </svg>
@@ -549,18 +548,18 @@ const ProductIllustrations = {
       {/* Background - always pulsing */}
       <motion.circle cx="230" cy="70" r="70" fill="url(#testing-grad-2)"
         animate={{ scale: isHovered ? [1, 1.1, 1] : [1, 1.05, 1] }}
-        transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
+        transition={{ duration: isHovered ? (3) : 0, repeat: isHovered ? Infinity : 0, ease: "easeInOut" }}
       />
 
       {/* Clipboard - subtle glow pulse */}
       <g filter={isHovered ? "url(#testing-glow)" : undefined}>
         <motion.rect x="180" y="30" width="80" height="110" rx="8" fill="none" stroke="#ff3366" strokeWidth="2.5"
           animate={{ strokeOpacity: isHovered ? [0.8, 1, 0.8] : [0.3, 0.5, 0.3] }}
-          transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+          transition={{ duration: isHovered ? (2) : 0, repeat: isHovered ? Infinity : 0, ease: "easeInOut" }}
         />
         <motion.rect x="200" y="25" width="40" height="15" rx="4" fill="#ff3366"
           animate={{ fillOpacity: isHovered ? [0.6, 0.8, 0.6] : [0.3, 0.45, 0.3] }}
-          transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+          transition={{ duration: isHovered ? (2) : 0, repeat: isHovered ? Infinity : 0, ease: "easeInOut" }}
         />
 
         {/* Progress bars - always animating */}
@@ -572,7 +571,7 @@ const ProductIllustrations = {
                 fillOpacity: isHovered ? [0.4, 0.7, 0.4] : [0.15, 0.3, 0.15],
                 width: isHovered ? [40, 50, 40] : [35, 42, 35]
               }}
-              transition={{ duration: 2, repeat: Infinity, delay: i * 0.2, ease: "easeInOut" }}
+              transition={{ duration: isHovered ? (2) : 0, repeat: isHovered ? Infinity : 0, delay: isHovered ? (i * 0.2) : 0, ease: "easeInOut" }}
             />
             <motion.path
               d={`M${x + 55} ${y + 4} l5 5 l10 -10`}
@@ -581,7 +580,7 @@ const ProductIllustrations = {
                 pathLength: isHovered ? [0.8, 1, 0.8] : [0, 0.5, 0],
                 opacity: isHovered ? 1 : [0.3, 0.6, 0.3]
               }}
-              transition={{ duration: 1.5, repeat: Infinity, delay: i * 0.3, ease: "easeInOut" }}
+              transition={{ duration: isHovered ? (1.5) : 0, repeat: isHovered ? Infinity : 0, delay: isHovered ? (i * 0.3) : 0, ease: "easeInOut" }}
             />
           </g>
         ))}
@@ -593,25 +592,25 @@ const ProductIllustrations = {
           x: isHovered ? [0, 5, -5, 0] : [0, 2, -2, 0],
           rotate: isHovered ? [0, 8, -8, 0] : [0, 3, -3, 0]
         }}
-        transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
+        transition={{ duration: isHovered ? (1.5) : 0, repeat: isHovered ? Infinity : 0, ease: "easeInOut" }}
       >
         <motion.ellipse cx="70" cy="80" rx="20" ry="15" fill="#ff1a53"
           animate={{ fillOpacity: isHovered ? [0.6, 0.9, 0.6] : [0.3, 0.5, 0.3] }}
-          transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+          transition={{ duration: isHovered ? (2) : 0, repeat: isHovered ? Infinity : 0, ease: "easeInOut" }}
         />
         <motion.circle cx="60" cy="75" r="3" fill="#fff"
           animate={{ opacity: [0.6, 1, 0.6] }}
-          transition={{ duration: 1, repeat: Infinity }}
+          transition={{ duration: isHovered ? (1) : 0, repeat: isHovered ? Infinity : 0 }}
         />
         <motion.circle cx="80" cy="75" r="3" fill="#fff"
           animate={{ opacity: [0.6, 1, 0.6] }}
-          transition={{ duration: 1, repeat: Infinity, delay: 0.1 }}
+          transition={{ duration: isHovered ? (1) : 0, repeat: isHovered ? Infinity : 0, delay: isHovered ? (0.1 ) : 0}}
         />
         {/* Legs - wiggling */}
         {[-1, 1].map((dir) => (
           <motion.g key={dir}
             animate={{ rotate: isHovered ? [0, dir * 5, 0] : [0, dir * 2, 0] }}
-            transition={{ duration: 0.5, repeat: Infinity }}
+            transition={{ duration: isHovered ? (0.5) : 0, repeat: isHovered ? Infinity : 0 }}
             style={{ originX: "70px", originY: "80px" }}
           >
             <line x1={70 + dir * 15} y1="70" x2={70 + dir * 25} y2="60" stroke="#ff1a53" strokeWidth="2" />
@@ -628,7 +627,7 @@ const ProductIllustrations = {
           scale: isHovered ? [0.9, 1.1, 0.9] : 0,
           opacity: isHovered ? [0.8, 1, 0.8] : 0
         }}
-        transition={{ duration: 1, repeat: Infinity, ease: "easeInOut" }}
+        transition={{ duration: isHovered ? (1) : 0, repeat: isHovered ? Infinity : 0, ease: "easeInOut" }}
       >
         <circle cx="70" cy="80" r="25" fill="#ff1a53" fillOpacity={0.3} />
         <line x1="55" y1="65" x2="85" y2="95" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
@@ -643,11 +642,11 @@ const ProductIllustrations = {
           width: isHovered ? [80, 100, 80] : [50, 70, 50],
           fillOpacity: isHovered ? [0.6, 0.9, 0.6] : [0.3, 0.5, 0.3]
         }}
-        transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+        transition={{ duration: isHovered ? (2) : 0, repeat: isHovered ? Infinity : 0, ease: "easeInOut" }}
       />
       <motion.text x="145" y="187" fill="#ff3366" fontSize="10" fontWeight="bold"
         animate={{ opacity: isHovered ? [0.8, 1, 0.8] : [0.4, 0.6, 0.4] }}
-        transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+        transition={{ duration: isHovered ? (2) : 0, repeat: isHovered ? Infinity : 0, ease: "easeInOut" }}
       >
         {isHovered ? "100%" : "60%"}
       </motion.text>
@@ -675,23 +674,23 @@ const ProductIllustrations = {
       {/* Background - always pulsing */}
       <motion.circle cx="230" cy="80" r="80" fill="url(#chat-grad-2)"
         animate={{ scale: isHovered ? [1, 1.15, 1] : [1, 1.08, 1] }}
-        transition={{ duration: 3.5, repeat: Infinity, ease: "easeInOut" }}
+        transition={{ duration: isHovered ? (3.5) : 0, repeat: isHovered ? Infinity : 0, ease: "easeInOut" }}
       />
 
       {/* Robot head */}
       <g filter={isHovered ? "url(#chat-glow)" : undefined}>
         <motion.rect x="195" y="40" width="70" height="60" rx="12" fill="#a855f7"
           animate={{ fillOpacity: isHovered ? [0.6, 0.85, 0.6] : [0.35, 0.5, 0.35] }}
-          transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+          transition={{ duration: isHovered ? (2) : 0, repeat: isHovered ? Infinity : 0, ease: "easeInOut" }}
         />
         {/* Eyes - always blinking */}
         <motion.circle cx="215" cy="65" r="8" fill="#fff"
           animate={{ scale: isHovered ? [1, 1.2, 1] : [1, 1.1, 1] }}
-          transition={{ duration: 1.2, repeat: Infinity, ease: "easeInOut" }}
+          transition={{ duration: isHovered ? (1.2) : 0, repeat: isHovered ? Infinity : 0, ease: "easeInOut" }}
         />
         <motion.circle cx="245" cy="65" r="8" fill="#fff"
           animate={{ scale: isHovered ? [1, 1.2, 1] : [1, 1.1, 1] }}
-          transition={{ duration: 1.2, repeat: Infinity, delay: 0.1, ease: "easeInOut" }}
+          transition={{ duration: isHovered ? (1.2) : 0, repeat: isHovered ? Infinity : 0, delay: isHovered ? (0.1) : 0, ease: "easeInOut" }}
         />
         <circle cx="215" cy="65" r="4" fill="#a855f7" />
         <circle cx="245" cy="65" r="4" fill="#a855f7" />
@@ -702,7 +701,7 @@ const ProductIllustrations = {
             scale: isHovered ? [1, 1.5, 1] : [1, 1.25, 1],
             fillOpacity: isHovered ? [0.7, 1, 0.7] : [0.4, 0.6, 0.4]
           }}
-          transition={{ duration: 1, repeat: Infinity, ease: "easeInOut" }}
+          transition={{ duration: isHovered ? (1) : 0, repeat: isHovered ? Infinity : 0, ease: "easeInOut" }}
         />
         {/* Mouth - always talking */}
         <motion.rect x="210" y="82" rx="3" fill="#fff"
@@ -711,22 +710,22 @@ const ProductIllustrations = {
             width: isHovered ? [40, 25, 35, 40] : [40, 32, 38, 40],
             height: isHovered ? [6, 14, 8, 6] : [6, 10, 7, 6]
           }}
-          transition={{ duration: 0.8, repeat: Infinity, ease: "easeInOut" }}
+          transition={{ duration: isHovered ? (0.8) : 0, repeat: isHovered ? Infinity : 0, ease: "easeInOut" }}
         />
       </g>
 
       {/* Chat bubbles - always floating */}
       <motion.g
         animate={{ y: isHovered ? [0, -8, 0] : [0, -4, 0] }}
-        transition={{ duration: 2.5, repeat: Infinity, ease: "easeInOut" }}
+        transition={{ duration: isHovered ? (2.5) : 0, repeat: isHovered ? Infinity : 0, ease: "easeInOut" }}
       >
         <motion.rect x="40" y="50" width="80" height="35" rx="10" fill="#a855f7"
           animate={{ fillOpacity: isHovered ? [0.5, 0.75, 0.5] : [0.2, 0.35, 0.2] }}
-          transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+          transition={{ duration: isHovered ? (2) : 0, repeat: isHovered ? Infinity : 0, ease: "easeInOut" }}
         />
         <motion.polygon points="110,70 120,85 100,70" fill="#a855f7"
           animate={{ fillOpacity: isHovered ? [0.5, 0.75, 0.5] : [0.2, 0.35, 0.2] }}
-          transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+          transition={{ duration: isHovered ? (2) : 0, repeat: isHovered ? Infinity : 0, ease: "easeInOut" }}
         />
         {/* Typing dots - always bouncing */}
         {[0, 1, 2].map((i) => (
@@ -740,7 +739,7 @@ const ProductIllustrations = {
               y: isHovered ? [0, -6, 0] : [0, -3, 0],
               opacity: [0.4, 1, 0.4]
             }}
-            transition={{ duration: 0.8, repeat: Infinity, delay: i * 0.15, ease: "easeInOut" }}
+            transition={{ duration: isHovered ? (0.8) : 0, repeat: isHovered ? Infinity : 0, delay: isHovered ? (i * 0.15) : 0, ease: "easeInOut" }}
           />
         ))}
       </motion.g>
@@ -752,7 +751,7 @@ const ProductIllustrations = {
           opacity: isHovered ? [0.8, 1, 0.8] : [0.2, 0.35, 0.2],
           y: isHovered ? [0, -5, 0] : [0, -2, 0]
         }}
-        transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+        transition={{ duration: isHovered ? (2) : 0, repeat: isHovered ? Infinity : 0, ease: "easeInOut" }}
       >
         <rect x="60" y="120" width="100" height="40" rx="10" fill="#ec4899" fillOpacity={0.6} />
         <polygon points="60,140 45,150 60,150" fill="#ec4899" fillOpacity={0.6} />
@@ -768,12 +767,12 @@ const ProductIllustrations = {
               x1={x} y1={y} x2={[90, 130, 70, 110][i]} y2={[190, 200, 220, 220][i]}
               stroke="#a855f7" strokeWidth="1"
               animate={{ strokeOpacity: isHovered ? [0.2, 0.7, 0.2] : [0.08, 0.2, 0.08] }}
-              transition={{ duration: 1.5, repeat: Infinity, delay: i * 0.2, ease: "easeInOut" }}
+              transition={{ duration: isHovered ? (1.5) : 0, repeat: isHovered ? Infinity : 0, delay: isHovered ? (i * 0.2) : 0, ease: "easeInOut" }}
             />
           )}
           <motion.circle cx={x} cy={y} r={isHovered ? 5 : 3} fill="#a855f7"
             animate={{ fillOpacity: isHovered ? [0.5, 1, 0.5] : [0.2, 0.45, 0.2] }}
-            transition={{ duration: 1.2, repeat: Infinity, delay: i * 0.15, ease: "easeInOut" }}
+            transition={{ duration: isHovered ? (1.2) : 0, repeat: isHovered ? Infinity : 0, delay: isHovered ? (i * 0.15) : 0, ease: "easeInOut" }}
           />
         </g>
       ))}
@@ -804,11 +803,11 @@ const ProductIllustrations = {
           scale: isHovered ? [1, 1.1, 1] : [1, 1.05, 1],
           opacity: isHovered ? [0.4, 0.6, 0.4] : [0.2, 0.35, 0.2]
         }}
-        transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
+        transition={{ duration: isHovered ? (3) : 0, repeat: isHovered ? Infinity : 0, ease: "easeInOut" }}
       />
       <motion.circle cx="60" cy="200" r="50" fill="url(#grc-grad-2)"
         animate={{ scale: isHovered ? [1, 1.15, 1] : [1, 1.08, 1] }}
-        transition={{ duration: 2.5, repeat: Infinity, delay: 0.5, ease: "easeInOut" }}
+        transition={{ duration: isHovered ? (2.5) : 0, repeat: isHovered ? Infinity : 0, delay: isHovered ? (0.5) : 0, ease: "easeInOut" }}
       />
 
       {/* Scanning ring - dashed orbit around the shield (crosshair motif) */}
@@ -819,15 +818,15 @@ const ProductIllustrations = {
           strokeOpacity: isHovered ? [0.5, 0.8, 0.5] : [0.2, 0.35, 0.2]
         }}
         transition={{
-          strokeDashoffset: { duration: isHovered ? 6 : 14, repeat: Infinity, ease: "linear" },
-          strokeOpacity: { duration: 2.5, repeat: Infinity, ease: "easeInOut" }
+          strokeDashoffset: { duration: isHovered ? (isHovered ? 6 : 14) : 0, repeat: isHovered ? Infinity : 0, ease: "linear" },
+          strokeOpacity: { duration: isHovered ? (2.5) : 0, repeat: isHovered ? Infinity : 0, ease: "easeInOut" }
         }}
       />
       {/* Crosshair ticks at the ring's cardinal points */}
       {["M220 19 L220 31", "M220 139 L220 151", "M154 85 L166 85", "M274 85 L286 85"].map((d, i) => (
         <motion.path key={i} d={d} stroke="#06b6d4" strokeWidth="2" strokeLinecap="round"
           animate={{ opacity: isHovered ? [0.4, 0.9, 0.4] : [0.15, 0.35, 0.15] }}
-          transition={{ duration: 2, repeat: Infinity, delay: i * 0.3, ease: "easeInOut" }}
+          transition={{ duration: isHovered ? (2) : 0, repeat: isHovered ? Infinity : 0, delay: isHovered ? (i * 0.3) : 0, ease: "easeInOut" }}
         />
       ))}
 
@@ -841,7 +840,7 @@ const ProductIllustrations = {
             strokeOpacity: isHovered ? 1 : [0.5, 0.75, 0.5],
             scale: isHovered ? [1, 1.04, 1] : 1,
           }}
-          transition={{ duration: 2.5, repeat: Infinity, ease: "easeInOut" }}
+          transition={{ duration: isHovered ? (2.5) : 0, repeat: isHovered ? Infinity : 0, ease: "easeInOut" }}
         />
         <motion.path
           d="M206 86 L216 97 L235 70"
@@ -850,7 +849,7 @@ const ProductIllustrations = {
             pathLength: isHovered ? [0, 1] : [0, 0.9],
             opacity: isHovered ? [0.4, 1] : [0.3, 0.7]
           }}
-          transition={{ duration: 1.8, repeat: Infinity, repeatDelay: 1, ease: "easeInOut" }}
+          transition={{ duration: isHovered ? (1.8) : 0, repeat: isHovered ? Infinity : 0, repeatDelay: 1, ease: "easeInOut" }}
         />
         {/* Signature dot */}
         <motion.circle cx="220" cy="115" r="3.5" fill="#ff3366"
@@ -858,7 +857,7 @@ const ProductIllustrations = {
             opacity: isHovered ? [0.7, 1, 0.7] : [0.35, 0.6, 0.35],
             scale: isHovered ? [1, 1.3, 1] : [1, 1.15, 1]
           }}
-          transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
+          transition={{ duration: isHovered ? (1.5) : 0, repeat: isHovered ? Infinity : 0, ease: "easeInOut" }}
         />
       </g>
 
@@ -866,7 +865,7 @@ const ProductIllustrations = {
       {[0, 1, 2].map((i) => (
         <motion.g key={i}
           animate={{ opacity: isHovered ? [0.35, 1, 0.35] : [0.15, 0.5, 0.15] }}
-          transition={{ duration: 2.4, repeat: Infinity, delay: i * 0.6, ease: "easeInOut" }}
+          transition={{ duration: isHovered ? (2.4) : 0, repeat: isHovered ? Infinity : 0, delay: isHovered ? (i * 0.6) : 0, ease: "easeInOut" }}
         >
           <rect x="42" y={62 + i * 26} width="58" height="15" rx="4" fill="#14b8a6" fillOpacity={0.3} />
           <line x1="50" y1={69.5 + i * 26} x2="92" y2={69.5 + i * 26} stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeOpacity={0.5} />
@@ -874,7 +873,7 @@ const ProductIllustrations = {
             d={`M108 ${69 + i * 26} L112 ${73 + i * 26} L119 ${63 + i * 26}`}
             fill="none" stroke="#2dd4bf" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
             animate={{ pathLength: [0, 1], opacity: [0.3, 1] }}
-            transition={{ duration: 1.2, repeat: Infinity, repeatDelay: 1.2, delay: i * 0.6, ease: "easeInOut" }}
+            transition={{ duration: isHovered ? (1.2) : 0, repeat: isHovered ? Infinity : 0, repeatDelay: 1.2, delay: isHovered ? (i * 0.6) : 0, ease: "easeInOut" }}
           />
         </motion.g>
       ))}
@@ -891,7 +890,7 @@ const ProductIllustrations = {
             y: isHovered ? [0, -15, 0] : [0, -8, 0],
             opacity: isHovered ? [0.3, 1, 0.3] : [0.15, 0.4, 0.15],
           }}
-          transition={{ duration: 2 + i * 0.2, repeat: Infinity, delay: i * 0.15, ease: "easeInOut" }}
+          transition={{ duration: isHovered ? (2 + i * 0.2) : 0, repeat: isHovered ? Infinity : 0, delay: isHovered ? (i * 0.15) : 0, ease: "easeInOut" }}
         />
       ))}
     </svg>
@@ -913,6 +912,7 @@ function ProductCard({
   userName?: string;
 }) {
   const cardRef = useRef<HTMLDivElement>(null);
+  const reduceMotion = useReducedMotion();
   const [isHovered, setIsHovered] = useState(false);
   const isDisabled = 'disabled' in product && product.disabled;
 
@@ -955,7 +955,7 @@ function ProductCard({
   });
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!cardRef.current || isDisabled) return;
+    if (!cardRef.current || isDisabled || reduceMotion) return;
     const rect = cardRef.current.getBoundingClientRect();
     const x = (e.clientX - rect.left) / rect.width - 0.5;
     const y = (e.clientY - rect.top) / rect.height - 0.5;
@@ -988,7 +988,7 @@ function ProductCard({
       ref={cardRef}
       initial={{ opacity: 0, y: 40, scale: 0.9 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ delay: index * 0.15, duration: 0.7, ease: [0.23, 1, 0.32, 1] }}
+      transition={{ delay: index * 0.03, duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
       onMouseMove={handleMouseMove}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
@@ -1027,7 +1027,7 @@ function ProductCard({
       >
         {/* Animated Illustration Background - static for disabled cards */}
         <div className="absolute inset-0 overflow-hidden">
-          {isDisabled ? null : <IllustrationComponent isHovered={isHovered} />}
+          {isDisabled ? null : <IllustrationComponent isHovered={isHovered && !reduceMotion} />}
         </div>
 
         {/* Gradient overlay for text readability */}

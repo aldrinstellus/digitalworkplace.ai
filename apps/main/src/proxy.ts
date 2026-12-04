@@ -14,6 +14,7 @@ const isPublicRoute = createRouteMatcher([
   '/apple-icon(.*)',
   '/api/health/database',
   // Auctor endpoints verify a one-time PKCE code or an Auctor-scoped bearer.
+  '/auctor/connect', // Public sign-in instructions. Issuing a code still requires Clerk.
   '/api/auctor/exchange',
   '/api/auctor/records',
   // Let tracking handlers return JSON and check the Clerk cookie themselves.

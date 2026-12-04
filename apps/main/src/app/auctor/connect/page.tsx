@@ -1,3 +1,4 @@
+import { auth } from "@clerk/nextjs/server";
 import { AUCTOR, validSecret } from "@/lib/server/auctor-workspace";
 export default async function Connect({
   searchParams,
@@ -15,6 +16,32 @@ export default async function Connect({
         .
       </main>
     );
+  const { userId } = await auth();
+  if (!userId) {
+    const resume =
+      "/auctor/connect?" + new URLSearchParams({ state, challenge });
+    return (
+      <main className="mx-auto max-w-lg space-y-5 p-8">
+        <h1 className="text-2xl font-semibold">Sign in to Digital Workplace</h1>
+        <p>
+          Sign in in a new tab, then return here to connect your Auctor records.
+        </p>
+        <p>
+          <a
+            href="/sign-in"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline"
+          >
+            Open Workplace sign-in
+          </a>
+        </p>
+        <a href={resume} className="underline">
+          I have signed in. Continue to Auctor
+        </a>
+      </main>
+    );
+  }
   return (
     <main className="mx-auto max-w-lg space-y-5 p-8">
       <h1 className="text-2xl font-semibold">Connect your Auctor workspace</h1>
